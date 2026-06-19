@@ -1,45 +1,38 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
+import { StyleSheet, View, StatusBar } from 'react-native'
+import React, { useEffect, useState } from 'react'
+import GameScreen from './screens/GameScreen'
+import SplashScreen from './screens/SplashScreen'
+import { widthPercentageToDP as wp, heightPercentageToDP as hp } from "react-native-responsive-screen";
+import { SafeAreaProvider } from 'react-native-safe-area-context'
+import BootSplash from "react-native-bootsplash";
 
-import { NewAppScreen } from '@react-native/new-app-screen';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+const App = () => {
 
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
+  const [showSplash, setShowSplash] = useState(true);
+
+  useEffect(() => {
+    const startApp = async () => {
+      await BootSplash.hide({ fade: false });
+
+      setTimeout(() => {
+        setShowSplash(false);
+      }, 5000);
+    };
+
+    startApp();
+  }, []);
 
   return (
-    <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
+    <SafeAreaProvider style={{ flex: 1 }}>
+      <StatusBar backgroundColor={"#292A1A"} barStyle={"light-content"} />
+      <View style={{ height: showSplash ? 0 : hp("100%") }}>
+        <GameScreen />
+      </View>
+      {showSplash && <SplashScreen />}
     </SafeAreaProvider>
-  );
+  )
 }
 
-function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
+export default App
 
-  return (
-    <View style={styles.container}>
-      <NewAppScreen
-        templateFileName="App.tsx"
-        safeAreaInsets={safeAreaInsets}
-      />
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-});
-
-export default App;
+const styles = StyleSheet.create({})

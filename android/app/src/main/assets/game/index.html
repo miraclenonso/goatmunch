@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover, shrink-to-fit=no">
+    <meta name="theme-color" content="#f5e6d3">
+    <title>Goat Munch — Hypercasual Leaf Catcher</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: #4a7c3f;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Poppins', system-ui, -apple-system, 'Quicksand', sans-serif;
+            touch-action: none;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            background: linear-gradient(165deg, #9fd3a7 0%, #6bbf5e 40%, #4a9e3a 100%);
+        }
+
+        /* COMPACT TOP UI - NO BEST SCORE HERE */
+        .ui-top {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 20px;
+            z-index: 100;
+            background: linear-gradient(180deg, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0) 100%);
+            pointer-events: none;
+            gap: 8px;
+        }
+
+        .score-panel, .multiplier-badge, .combo-badge, .icon-btn {
+            background: rgba(255,255,245,0.92);
+            padding: 5px 14px;
+            box-shadow: 0 3px 0 rgba(0,0,0,0.15);
+            pointer-events: auto;
+            border: 1.5px solid #5a3e2a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-width: auto;
+            height: 40px;
+            font-size: 14px;
+        }
+
+        .score-label { font-size: 13px; font-weight: 700; color: #7b5a3a; letter-spacing: 0.5px; }
+        .score-value { font-size: 20px; font-weight: 800; color: #3c7a2f; font-family: monospace; }
+        .multiplier-badge { background: #ff8c1a; color: white; font-weight: bold; font-size: 14px; padding: 5px 12px; }
+        .combo-badge { background: #620080; color: #ffdd66; font-weight: bold; font-size: 14px; padding: 5px 12px; }
+        .icon-btn { width: 40px; min-width: 40px; font-size: 20px; cursor: pointer; transition: transform 0.08s linear; padding: 5px; }
+        .icon-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.15); }
+
+        /* TOUCH CONTROLS */
+        .touch-controls {
+            position: absolute;
+            bottom: 25px;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 25px;
+            z-index: 150;
+            gap: 25px;
+        }
+
+        .touch-btn {
+            background: rgba(255,245,225,0.95);
+            width: 70px;
+            height: 70px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 44px;
+            font-weight: bold;
+            box-shadow: 0 5px 0 rgba(0,0,0,0.25);
+            transition: all 0.05s linear;
+            cursor: pointer;
+            color: #5a3e2a;
+            border: 2px solid #3a2a1a;
+        }
+        .touch-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+
+        /* OPAQUE MENUS */
+        .menu-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #2a2a1a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .menu-card {
+            background: #fdf5e6;
+            padding: 35px 40px;
+            text-align: center;
+            width: 320px;
+            box-shadow: 6px 6px 0 rgba(0,0,0,0.3);
+            border: 3px solid #5a3e2a;
+        }
+        .menu-card h1 { font-size: 46px; color: #4c8b3c; margin-bottom: 10px; font-weight: 800; }
+        .menu-tagline { color: #b88a5a; margin-bottom: 22px; font-weight: 500; font-size: 14px; }
+        
+        /* BEST SCORE DISPLAY IN MENU */
+        .best-in-menu {
+            background: #2a5a2a;
+            padding: 8px 16px;
+            margin: 15px 0;
+            border: 2px solid #ffcc66;
+            display: inline-block;
+            width: auto;
+        }
+        .best-in-menu span { color: #ffdd99; font-weight: bold; font-size: 18px; }
+        .best-in-menu .best-value-menu { color: #ffef80; font-size: 24px; font-weight: 800; margin-left: 8px; }
+        
+        .difficulty-selector { display: flex; gap: 12px; justify-content: center; margin: 20px 0; }
+        .diff-option {
+            background: #efe3d0; padding: 8px 18px; font-weight: bold; color: #6b4c3c;
+            cursor: pointer; transition: 0.05s linear; font-size: 14px; border: 2px solid #5a3e2a;
+        }
+        .diff-option.active { background: #ffb347; color: white; border-color: white; }
+        .menu-btn {
+            background: #6fbf4c; border: none; padding: 12px 24px; font-size: 18px;
+            font-weight: bold; color: white; width: 100%; margin-top: 18px;
+            cursor: pointer; transition: 0.05s linear; box-shadow: 0 3px 0 #2d5a1a;
+            border: 2px solid #2d5a1a;
+        }
+        .menu-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #2d5a1a; }
+        
+        .powerup-indicator { position: absolute; top: 70px; right: 12px; display: flex; flex-direction: column; gap: 6px; z-index: 90; pointer-events: none; }
+        .power-chip { background: rgba(0,0,0,0.85); padding: 4px 12px; color: gold; font-size: 14px; font-weight: bold; display: flex; align-items: center; gap: 6px; border-left: 4px solid #ffcc44; border: 1.5px solid #ffcc44; }
+        .floating-text { position: absolute; font-size: 28px; font-weight: 800; pointer-events: none; animation: floatPop 0.7s forwards; text-shadow: 2px 2px 0 black; z-index: 200; font-family: monospace; }
+        @keyframes floatPop { 0% { opacity: 1; transform: scale(0.6) translateY(0); } 100% { opacity: 0; transform: scale(1.3) translateY(-70px); } }
+        
+        .mode-display {
+            position: absolute;
+            top: 62px;
+            left: 20px;
+            background: rgba(0,0,0,0.55);
+            backdrop-filter: blur(4px);
+            padding: 4px 14px;
+            border-left: 3px solid #ffcc44;
+            color: #ffefc0;
+            font-size: 12px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            z-index: 95;
+            pointer-events: none;
+            font-family: monospace;
+        }
+        
+        @media (max-width: 700px) {
+            .touch-btn { width: 60px; height: 60px; font-size: 38px; }
+            .score-value { font-size: 16px; } .score-label { font-size: 10px; }
+            .score-panel, .multiplier-badge, .combo-badge, .icon-btn { padding: 3px 10px; height: 34px; font-size: 11px; }
+            .icon-btn { width: 34px; min-width: 34px; font-size: 16px; }
+            .mode-display { top: 52px; left: 12px; font-size: 10px; padding: 2px 10px; }
+            .menu-card { padding: 25px 25px; width: 280px; }
+            .menu-card h1 { font-size: 38px; }
+            .best-in-menu span { font-size: 14px; }
+            .best-in-menu .best-value-menu { font-size: 20px; }
+        }
+    </style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<!-- TOP UI - NO BEST SCORE HERE (clean gameplay UI) -->
+<div class="ui-top">
+    <div class="score-panel"><span class="score-label">🍂 SCORE</span><span class="score-value" id="scoreValue">0</span></div>
+    <div class="multiplier-badge" id="multiplierValue">⭐ x1</div>
+    <div class="combo-badge" id="comboValue">🔥 0</div>
+    <button id="pauseButton" class="icon-btn">⏸️</button>
+    <button id="muteButton" class="icon-btn">🔊</button>
+</div>
+
+<!-- MODE DISPLAY BELOW TOP UI -->
+<div class="mode-display" id="modeDisplay">⚔️ NORMAL MODE</div>
+
+<div class="touch-controls"><div class="touch-btn" id="leftTouch">◀</div><div class="touch-btn" id="rightTouch">▶</div></div>
+<div id="powerupPanel" class="powerup-indicator"></div>
+
+<!-- MAIN MENU WITH BEST SCORE DISPLAY -->
+<div id="mainMenu" class="menu-overlay">
+    <div class="menu-card">
+        <h1> GOAT MUNCH</h1>
+        <p class="menu-tagline">catch green leaves • avoid black leaves</p>
+        <div class="best-in-menu">
+            <span>🏆 HIGHEST SCORE</span>
+            <span class="best-value-menu" id="menuBestValue">0</span>
+        </div>
+        <div class="difficulty-selector">
+            <div data-diff="easy" class="diff-option">🌿 EASY</div>
+            <div data-diff="normal" class="diff-option active">🌿 NORMAL</div>
+            <div data-diff="hard" class="diff-option">🔥 HARD</div>
+        </div>
+        <button id="startGameBtn" class="menu-btn">🌱 START MUNCHING 🌱</button>
+    </div>
+</div>
+
+<div id="pauseMenu" class="menu-overlay" style="display: none;">
+    <div class="menu-card">
+        <h2>⏸️ PAUSED</h2>
+        <button id="resumeBtn" class="menu-btn" style="background:#ffb347;">▶ RESUME</button>
+        <button id="quitToMenuBtn" class="menu-btn" style="background:#8b6b4d;">🏠 MAIN MENU</button>
+    </div>
+</div>
+
+<div id="gameOverMenu" class="menu-overlay" style="display: none;">
+    <div class="menu-card">
+        <h1>💀 GAME OVER</h1>
+        <p style="font-size: 28px; font-weight: bold; margin: 12px 0;" id="finalScoreSpan">0</p>
+        <p style="margin-bottom: 12px;">🏆 BEST: <span id="highScoreSpan">0</span></p>
+        <button id="restartGameBtn" class="menu-btn">🔄 PLAY AGAIN</button>
+        <button id="mainMenuBtn" class="menu-btn" style="background:#8b6b4d; margin-top: 10px;">🏠 MENU</button>
+    </div>
+</div>
+
+<div id="countdownOverlay" class="menu-overlay" style="display: none; background: #2a2a1a;">
+    <div style="font-size: 80px; font-weight: 800; color: #ffefb9; background: #1a2a0e; padding: 25px 50px; border: 4px solid #ffcc44;" id="countdownNumber">3</div>
+</div>
+
+<script>
+(function(){
+    // ==================== CANVAS ====================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // ==================== GAME STATE ====================
+    let gameActive = false;
+    let gamePaused = false;
+    let animationFrameId = null;
+    let lastTimestamp = 0;
+    let lastSpawnTime = 0;
+    
+    // ==================== GAME STATS ====================
+    let score = 0;
+    let combo = 0;
+    let multiplier = 1;
+    let highScore = localStorage.getItem('goatMunchFinal') ? parseInt(localStorage.getItem('goatMunchFinal')) : 0;
+    
+    // Helper: round score for display (whole numbers only)
+    function formatScore(value) {
+        return Math.floor(value);
+    }
+    
+    // Update all best score displays
+    function updateAllBestDisplays() {
+        document.getElementById('highScoreSpan').innerText = highScore;
+        document.getElementById('menuBestValue').innerText = highScore;
+    }
+    updateAllBestDisplays();
+    
+    // ==================== DIFFICULTY WITH DRAMATIC SPEED DIFFERENCES ====================
+    let currentDifficulty = 'normal';
+    const difficulties = {
+        easy: { 
+            spawnDelay: 0.85,      // Much slower spawning
+            fallBase: 2.2,         // Very slow fall speed
+            poisonChance: 0.10,    // Less poison
+            speedCap: 1.0,         // Lower max speed increase
+            name: 'EASY',
+            baseExtra: 0.2
+        },
+        normal: { 
+            spawnDelay: 0.55,      // Medium spawn rate
+            fallBase: 4.0,         // Medium fall speed - NOTICEABLY FASTER than easy
+            poisonChance: 0.18,    
+            speedCap: 2.5,         
+            name: 'NORMAL',
+            baseExtra: 0.6
+        },
+        hard: { 
+            spawnDelay: 0.38,      // Very fast spawning
+            fallBase: 5.8,         // Very fast fall speed - DRAMATICALLY FASTER than normal
+            poisonChance: 0.28,    // More poison
+            speedCap: 4.2,         
+            name: 'HARD',
+            baseExtra: 1.2
+        }
+    };
+    
+    // ==================== GOAT ====================
+    let goatX = 200;
+    let goatVelocity = 0;
+    const GOAT_ACC = 1500;
+    const GOAT_MAX_SPEED = 720;
+    const GOAT_DRAG = 0.92;
+    const GOAT_WIDTH = 80;
+    const GOAT_HEIGHT = 58;
+    let leftPressed = false;
+    let rightPressed = false;
+    let munchAnim = 0;
+    
+    // ==================== ITEMS ====================
+    let items = [];
+    
+    // ==================== POWERUPS ====================
+    let activeShield = false;
+    let activeMagnet = false;
+    let activeDouble = false;
+    let activeSlow = false;
+    let shieldTimer = 0;
+    let magnetTimer = 0;
+    let doubleTimer = 0;
+    let slowTimer = 0;
+    let originalMultiplier = 1;
+    
+    // ==================== AUDIO ====================
+    let soundEnabled = true;
+    let audioCtx = null;
+    
+    function initAudio() {
+        if(!audioCtx && soundEnabled) {
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            } catch(e) {}
+        }
+    }
+    
+    function playSound(type) {
+        if(!soundEnabled) return;
+        try {
+            initAudio();
+            if(!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            let freq = 720;
+            if(type === 'collect') freq = 880;
+            if(type === 'powerup') freq = 1100;
+            if(type === 'gameover') freq = 180;
+            if(type === 'combo') freq = 1350;
+            osc.frequency.value = freq;
+            gain.gain.value = 0.08;
+            osc.start();
+            gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.2);
+            osc.stop(audioCtx.currentTime + 0.2);
+        } catch(e) {}
+        if(type === 'gameover' && navigator.vibrate) navigator.vibrate(200);
+        else if(navigator.vibrate) navigator.vibrate(10);
+    }
+    
+    // ==================== UI UPDATES ====================
+    function updateUI() {
+        document.getElementById('scoreValue').innerText = formatScore(score);
+        document.getElementById('multiplierValue').innerHTML = `⭐ x${multiplier.toFixed(1)}`;
+        document.getElementById('comboValue').innerHTML = `🔥 ${combo}`;
+        let currentScoreInt = Math.floor(score);
+        if(currentScoreInt > highScore) {
+            highScore = currentScoreInt;
+            localStorage.setItem('goatMunchFinal', highScore);
+            updateAllBestDisplays();
+        }
+    }
+    
+    function updateModeDisplay() {
+        const modeName = difficulties[currentDifficulty].name;
+        document.getElementById('modeDisplay').innerHTML = `⚔️ ${modeName} MODE`;
+    }
+    
+    function updatePowerupUI() {
+        const panel = document.getElementById('powerupPanel');
+        panel.innerHTML = '';
+        if(activeShield) { let d = document.createElement('div'); d.className = 'power-chip'; d.innerHTML = '🛡️ SHIELD'; panel.appendChild(d); }
+        if(activeMagnet) { let d = document.createElement('div'); d.className = 'power-chip'; d.innerHTML = '🧲 MAGNET'; panel.appendChild(d); }
+        if(activeDouble) { let d = document.createElement('div'); d.className = 'power-chip'; d.innerHTML = '2️⃣⭐ DOUBLE'; panel.appendChild(d); }
+        if(activeSlow) { let d = document.createElement('div'); d.className = 'power-chip'; d.innerHTML = '🐢 SLOW'; panel.appendChild(d); }
+    }
+    
+    function showFloatyMessage(text, color = '#ffaa44') {
+        const div = document.createElement('div');
+        div.innerText = text;
+        div.style.position = 'absolute';
+        div.style.left = '50%';
+        div.style.bottom = '120px';
+        div.style.transform = 'translateX(-50%)';
+        div.style.background = 'rgba(0,0,0,0.85)';
+        div.style.color = color;
+        div.style.padding = '6px 20px';
+        div.style.fontWeight = 'bold';
+        div.style.fontSize = '16px';
+        div.style.zIndex = '300';
+        div.style.border = '2px solid #ffcc44';
+        div.style.pointerEvents = 'none';
+        document.body.appendChild(div);
+        setTimeout(() => div.remove(), 1000);
+    }
+    
+    function createFloatingScore(x, y, text) {
+        const el = document.createElement('div');
+        el.className = 'floating-text';
+        el.innerText = text;
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        el.style.position = 'absolute';
+        el.style.color = '#ffdd88';
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 700);
+    }
+    
+    // ==================== POWERUP ACTIVATION ====================
+    function activatePowerup(type, durationSec = 7) {
+        const now = performance.now() / 1000;
+        if(type === 'shield') { activeShield = true; shieldTimer = now + durationSec; playSound('powerup'); showFloatyMessage('🛡️ SHIELD ACTIVE', '#aaffdd'); }
+        if(type === 'magnet') { activeMagnet = true; magnetTimer = now + durationSec; playSound('powerup'); showFloatyMessage('🧲 MAGNET ON', '#ffcc88'); }
+        if(type === 'double') { 
+            if(!activeDouble) originalMultiplier = multiplier;
+            activeDouble = true; 
+            multiplier = originalMultiplier * 2;
+            doubleTimer = now + durationSec;
+            playSound('powerup'); 
+            showFloatyMessage('2x SCORE!', '#ffaa66');
+            updateUI();
+        }
+        if(type === 'slow') { activeSlow = true; slowTimer = now + durationSec; playSound('powerup'); showFloatyMessage('🐢 SLOW TIME', '#77ddff'); }
+        updatePowerupUI();
+    }
+    
+    function updatePowerupTimers(now) {
+        if(activeShield && now > shieldTimer) { activeShield = false; updatePowerupUI(); }
+        if(activeMagnet && now > magnetTimer) { activeMagnet = false; updatePowerupUI(); }
+        if(activeDouble && now > doubleTimer) { activeDouble = false; multiplier = originalMultiplier; updateUI(); updatePowerupUI(); }
+        if(activeSlow && now > slowTimer) { activeSlow = false; updatePowerupUI(); }
+    }
+    
+    // ==================== SPAWN ITEMS ====================
+    function spawnItem() {
+        if(!gameActive || gamePaused) return;
+        const diff = difficulties[currentDifficulty];
+        let r = Math.random();
+        let type = 'leaf';
+        if(r < diff.poisonChance) type = 'poison';
+        else if(r < diff.poisonChance + 0.09 && score > 100) type = 'shield';
+        else if(r < diff.poisonChance + 0.16) type = 'magnet';
+        else if(r < diff.poisonChance + 0.22) type = 'double';
+        else if(r < diff.poisonChance + 0.27 && score > 160) type = 'slow';
+        else if(r < diff.poisonChance + 0.34 && score > 250) type = 'golden';
+        
+        let emoji = '🍃';
+        let bgColor = '#3c2a1f';
+        if(type === 'poison') { emoji = '🍂'; bgColor = '#1a1a1a'; }
+        if(type === 'shield') emoji = '🛡️';
+        if(type === 'magnet') emoji = '🧲';
+        if(type === 'double') emoji = '2️⃣⭐';
+        if(type === 'slow') emoji = '🐢';
+        if(type === 'golden') emoji = '🌟🍂';
+        
+        // Dramatic speed differences based on difficulty
+        let speed = diff.fallBase + (Math.random() * 1.8);
+        let extra = Math.min(diff.speedCap, Math.floor(score / 400) * diff.baseExtra);
+        speed += extra;
+        if(activeSlow) speed = Math.max(2.0, speed * 0.55);
+        
+        const maxX = Math.max(100, canvas.width - 70);
+        const minX = 30;
+        items.push({
+            x: minX + Math.random() * (maxX - minX),
+            y: -60,
+            w: 52, h: 52,
+            type: type,
+            emoji: emoji,
+            bgColor: bgColor,
+            speed: speed
+        });
+    }
+    
+    // ==================== COLLECTION ====================
+    function collectItem(index) {
+        const item = items[index];
+        if(!item) return false;
+        
+        if(item.type === 'poison') {
+            if(activeShield) {
+                activeShield = false;
+                showFloatyMessage('🛡️ SHIELD BROKE!', '#88ddff');
+                playSound('powerup');
+                updatePowerupUI();
+                items.splice(index,1);
+                return false;
+            } else {
+                gameOver();
+                return true;
+            }
+        }
+        
+        if(item.type === 'shield') activatePowerup('shield', 7);
+        else if(item.type === 'magnet') activatePowerup('magnet', 6.5);
+        else if(item.type === 'double') activatePowerup('double', 9);
+        else if(item.type === 'slow') activatePowerup('slow', 7);
+        else if(item.type === 'golden') {
+            let add = 28 * multiplier;
+            score += add;
+            combo += 2;
+            playSound('collect');
+            createFloatingScore(item.x+20, item.y+20, `✨+${Math.floor(add)}`);
+        } else {
+            let gain = 10 * multiplier;
+            score += gain;
+            combo++;
+            playSound('collect');
+            createFloatingScore(item.x+20, item.y+20, `+${Math.floor(gain)}`);
+            if(combo % 7 === 0 && combo > 0) {
+                multiplier = Math.min(5, multiplier + 0.2);
+                playSound('combo');
+                showFloatyMessage(`🔥 COMBO x${multiplier.toFixed(1)}!`, '#ff9933');
+            }
+        }
+        
+        if(multiplier < 1) multiplier = 1;
+        if(combo > 50) combo = 50;
+        updateUI();
+        items.splice(index,1);
+        munchAnim = 6;
+        return false;
+    }
+    
+    // ==================== GAME OVER ====================
+    function gameOver() {
+        if(!gameActive) return;
+        gameActive = false;
+        playSound('gameover');
+        document.getElementById('finalScoreSpan').innerText = formatScore(score);
+        document.getElementById('gameOverMenu').style.display = 'flex';
+    }
+    
+    // ==================== RESET GAME ====================
+    function fullReset() {
+        items = [];
+        score = 0;
+        combo = 0;
+        multiplier = 1;
+        originalMultiplier = 1;
+        activeShield = false;
+        activeMagnet = false;
+        activeDouble = false;
+        activeSlow = false;
+        goatVelocity = 0;
+        if(canvas.width > 0) goatX = canvas.width / 2 - GOAT_WIDTH/2;
+        else goatX = 200;
+        leftPressed = false;
+        rightPressed = false;
+        updateUI();
+        updatePowerupUI();
+    }
+    
+    // ==================== COUNTDOWN & START (FIXED CONSISTENT TIMING) ====================
+    let countdownIntervalId = null;
+    
+    function startCountdown(callback) {
+        if (countdownIntervalId) {
+            clearInterval(countdownIntervalId);
+            countdownIntervalId = null;
+        }
+        
+        let count = 3;
+        const overlay = document.getElementById('countdownOverlay');
+        const numSpan = document.getElementById('countdownNumber');
+        
+        numSpan.innerText = count;
+        overlay.style.display = 'flex';
+        
+        const interval = setInterval(() => {
+            count--;
+            
+            if (count === 0) {
+                clearInterval(interval);
+                countdownIntervalId = null;
+                overlay.style.display = 'none';
+                if (callback) callback();
+            } else if (count >= 1) {
+                numSpan.innerText = count;
+            } else {
+                clearInterval(interval);
+                countdownIntervalId = null;
+                overlay.style.display = 'none';
+                if (callback) callback();
+            }
+        }, 1000);
+        
+        countdownIntervalId = interval;
+    }
+    
+    function startGameSession() {
+        fullReset();
+        updateModeDisplay();
+        if (countdownIntervalId) {
+            clearInterval(countdownIntervalId);
+            countdownIntervalId = null;
+        }
+        startCountdown(() => {
+            gameActive = true;
+            gamePaused = false;
+            lastSpawnTime = performance.now() / 1000;
+            lastTimestamp = 0;
+        });
+    }
+    
+    // ==================== UPDATE LOGIC ====================
+    function updateGame(deltaTime) {
+        if(!gameActive || gamePaused) return;
+        if(deltaTime > 0.033) deltaTime = 0.033;
+        
+        const now = performance.now() / 1000;
+        updatePowerupTimers(now);
+        
+        let acc = 0;
+        if(leftPressed) acc = -GOAT_ACC;
+        if(rightPressed) acc = GOAT_ACC;
+        goatVelocity += acc * deltaTime;
+        goatVelocity *= GOAT_DRAG;
+        if(Math.abs(goatVelocity) < 5) goatVelocity = 0;
+        goatVelocity = Math.min(GOAT_MAX_SPEED, Math.max(-GOAT_MAX_SPEED, goatVelocity));
+        goatX += goatVelocity * deltaTime;
+        
+        const minX = 15;
+        const maxX = canvas.width - GOAT_WIDTH - 15;
+        if(goatX < minX) { goatX = minX; goatVelocity = 0; }
+        if(goatX > maxX) { goatX = maxX; goatVelocity = 0; }
+        
+        if(activeMagnet) {
+            const goatCenter = goatX + GOAT_WIDTH/2;
+            for(let i=0; i<items.length; i++) {
+                if(items[i].type === 'poison') continue;
+                const itemCenter = items[i].x + 26;
+                const dx = goatCenter - itemCenter;
+                if(Math.abs(dx) < 160) {
+                    items[i].x += dx * 0.22 * deltaTime * 8;
+                    items[i].x = Math.min(Math.max(items[i].x, 5), canvas.width-60);
+                }
+            }
+        }
+        
+        const goatRect = { x: goatX, y: canvas.height - 92, w: GOAT_WIDTH, h: GOAT_HEIGHT };
+        
+        for(let i=0; i<items.length; i++) {
+            const item = items[i];
+            item.y += item.speed * deltaTime * 60;
+            
+            const itemRect = { x: item.x, y: item.y, w: 52, h: 52 };
+            
+            if(itemRect.x < goatRect.x + goatRect.w &&
+               itemRect.x + itemRect.w > goatRect.x &&
+               itemRect.y < goatRect.y + goatRect.h &&
+               itemRect.y + itemRect.h > goatRect.y) {
+                const ended = collectItem(i);
+                if(ended) return;
+                i--;
+                continue;
+            }
+            
+            if(item.y > canvas.height + 150) {
+                if(item.type === 'leaf' || item.type === 'golden') {
+                    combo = 0;
+                    multiplier = 1;
+                    updateUI();
+                }
+                items.splice(i,1);
+                i--;
+            }
+        }
+        
+        const diff = difficulties[currentDifficulty];
+        let dynamicDelay = Math.max(0.35, diff.spawnDelay - Math.floor(score / 500) * 0.025);
+        if(now - lastSpawnTime > dynamicDelay) {
+            spawnItem();
+            lastSpawnTime = now;
+        }
+        
+        if(munchAnim > 0) munchAnim--;
+    }
+    
+    // ==================== RENDERING ====================
+    function drawBackground() {
+        const grad = ctx.createLinearGradient(0,0,0,canvas.height);
+        grad.addColorStop(0,'#c1e3b7');
+        grad.addColorStop(0.6,'#96d17a');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.fillStyle = 'rgba(255,255,245,0.7)';
+        for(let i=0;i<5;i++) {
+            ctx.fillRect(40 + i*180 + (Date.now()*0.02 % 400), 50, 70, 40);
+            ctx.fillRect(80 + i*180 + (Date.now()*0.02 % 400), 80, 55, 35);
+        }
+        ctx.fillStyle = '#7caf4a';
+        ctx.fillRect(0, canvas.height-60, canvas.width, 60);
+        ctx.fillStyle = '#d4a76a';
+        for(let i=0;i<15;i++) ctx.fillRect(10+i*55, canvas.height-67, 10, 14);
+        ctx.fillStyle = '#5a8a3a';
+        ctx.fillRect(0, canvas.height-65, canvas.width, 6);
+    }
+    
+    function drawGoat() {
+        const gx = goatX;
+        const gy = canvas.height - 88;
+        ctx.fillStyle = '#d4b07a';
+        ctx.fillRect(gx, gy, GOAT_WIDTH, 48);
+        ctx.fillStyle = '#c9a168';
+        ctx.fillRect(gx + 52, gy - 18, 22, 28);
+        ctx.fillStyle = '#c9a168';
+        ctx.fillRect(gx + 50, gy - 34, 32, 32);
+        ctx.fillStyle = '#7a5a3a';
+        ctx.beginPath();
+        ctx.moveTo(gx + 56, gy - 38); ctx.lineTo(gx + 50, gy - 58); ctx.lineTo(gx + 66, gy - 48); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(gx + 76, gy - 38); ctx.lineTo(gx + 82, gy - 58); ctx.lineTo(gx + 70, gy - 48); ctx.fill();
+        ctx.fillStyle = '#b88a5a';
+        ctx.fillRect(gx + 46, gy - 28, 12, 10);
+        ctx.fillRect(gx + 80, gy - 28, 12, 10);
+        ctx.fillStyle = '#2c2c2c';
+        ctx.fillRect(gx + 60, gy - 28, 6, 6);
+        ctx.fillRect(gx + 74, gy - 28, 6, 6);
+        ctx.fillStyle = 'white';
+        ctx.fillRect(gx + 62, gy - 30, 2, 3);
+        ctx.fillRect(gx + 76, gy - 30, 2, 3);
+        ctx.fillStyle = '#6b4c3c';
+        ctx.fillRect(gx + 66, gy - 18, 8, 6);
+        if(munchAnim > 0) {
+            ctx.fillStyle = '#8b3c1a';
+            ctx.fillRect(gx + 66, gy - 12, 8, 5);
+        } else {
+            ctx.fillRect(gx + 66, gy - 12, 8, 3);
+        }
+        ctx.fillStyle = '#a87a4a';
+        ctx.beginPath();
+        ctx.moveTo(gx + 66, gy - 8); ctx.lineTo(gx + 60, gy + 2); ctx.lineTo(gx + 72, gy + 2); ctx.fill();
+        ctx.fillStyle = '#b48a5a';
+        ctx.fillRect(gx + 12, gy + 42, 12, 18);
+        ctx.fillRect(gx + 30, gy + 42, 12, 18);
+        ctx.fillRect(gx + 52, gy + 42, 12, 18);
+        ctx.fillRect(gx + 68, gy + 42, 12, 18);
+        ctx.fillStyle = '#9a7a4a';
+        ctx.fillRect(gx - 6, gy + 20, 8, 12);
+    }
+    
+    function drawItems() {
+        for(let i of items) {
+            ctx.font = `42px "Segoe UI Emoji", "Apple Color Emoji"`;
+            if(i.type === 'poison') {
+                ctx.fillStyle = '#1a1a1a';
+            } else {
+                ctx.fillStyle = '#ffffffdd';
+            }
+            ctx.fillRect(i.x-4, i.y-4, 54, 54);
+            ctx.fillStyle = i.bgColor || '#3c2a1f';
+            ctx.fillRect(i.x-2, i.y-2, 50, 50);
+            ctx.fillStyle = i.type === 'poison' ? '#aaaaaa' : 'white';
+            ctx.fillText(i.emoji, i.x+6, i.y+42);
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(i.x-4, i.y-4, 54, 54);
+        }
+    }
+    
+    // ==================== MAIN LOOP ====================
+    let lastFrameTime = 0;
+    function gameLoop(currentTimeMs) {
+        const nowSec = currentTimeMs / 1000;
+        let deltaTime = lastFrameTime ? nowSec - lastFrameTime : 0.016;
+        if(deltaTime > 0.033) deltaTime = 0.033;
+        lastFrameTime = nowSec;
+        
+        updateGame(deltaTime);
+        
+        if(canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        
+        drawBackground();
+        drawItems();
+        drawGoat();
+        
+        animationFrameId = requestAnimationFrame(gameLoop);
+    }
+    
+    // ==================== EVENT BINDINGS ====================
+    function bindEvents() {
+        const leftBtn = document.getElementById('leftTouch');
+        const rightBtn = document.getElementById('rightTouch');
+        const startBtn = document.getElementById('startGameBtn');
+        const restartBtn = document.getElementById('restartGameBtn');
+        const pauseBtn = document.getElementById('pauseButton');
+        const resumeBtn = document.getElementById('resumeBtn');
+        const quitBtn = document.getElementById('quitToMenuBtn');
+        const homeBtn = document.getElementById('mainMenuBtn');
+        const muteBtn = document.getElementById('muteButton');
+        
+        const setLeft = (v) => { leftPressed = v; };
+        const setRight = (v) => { rightPressed = v; };
+        
+        leftBtn.addEventListener('mousedown', (e)=>{ e.preventDefault(); setLeft(true); });
+        leftBtn.addEventListener('mouseup', ()=> setLeft(false));
+        leftBtn.addEventListener('touchstart', (e)=>{ e.preventDefault(); setLeft(true); });
+        leftBtn.addEventListener('touchend', ()=> setLeft(false));
+        leftBtn.addEventListener('touchcancel', ()=> setLeft(false));
+        
+        rightBtn.addEventListener('mousedown', (e)=>{ e.preventDefault(); setRight(true); });
+        rightBtn.addEventListener('mouseup', ()=> setRight(false));
+        rightBtn.addEventListener('touchstart', (e)=>{ e.preventDefault(); setRight(true); });
+        rightBtn.addEventListener('touchend', ()=> setRight(false));
+        rightBtn.addEventListener('touchcancel', ()=> setRight(false));
+        
+        window.addEventListener('keydown', (e) => { 
+            if(!gameActive || gamePaused) return; 
+            if(e.key === 'ArrowLeft') { setLeft(true); e.preventDefault(); } 
+            if(e.key === 'ArrowRight') { setRight(true); e.preventDefault(); } 
+        });
+        window.addEventListener('keyup', (e) => { 
+            if(e.key === 'ArrowLeft') setLeft(false); 
+            if(e.key === 'ArrowRight') setRight(false); 
+        });
+        
+        startBtn.onclick = () => {
+            const active = document.querySelector('.diff-option.active');
+            if(active) currentDifficulty = active.getAttribute('data-diff');
+            updateModeDisplay();
+            document.getElementById('mainMenu').style.display = 'none';
+            startGameSession();
+        };
+        
+        restartBtn.onclick = () => {
+            document.getElementById('gameOverMenu').style.display = 'none';
+            startGameSession();
+        };
+        
+        pauseBtn.onclick = () => {
+            if(gameActive && !gamePaused) {
+                gamePaused = true;
+                document.getElementById('pauseMenu').style.display = 'flex';
+            }
+        };
+        
+        resumeBtn.onclick = () => {
+            gamePaused = false;
+            document.getElementById('pauseMenu').style.display = 'none';
+            lastFrameTime = 0;
+        };
+        
+        quitBtn.onclick = () => {
+            gameActive = false;
+            gamePaused = false;
+            if(countdownIntervalId) clearInterval(countdownIntervalId);
+            document.getElementById('pauseMenu').style.display = 'none';
+            document.getElementById('mainMenu').style.display = 'flex';
+            fullReset();
+        };
+        
+        homeBtn.onclick = () => {
+            document.getElementById('gameOverMenu').style.display = 'none';
+            document.getElementById('mainMenu').style.display = 'flex';
+            gameActive = false;
+            if(countdownIntervalId) clearInterval(countdownIntervalId);
+            fullReset();
+        };
+        
+        muteBtn.onclick = () => {
+            soundEnabled = !soundEnabled;
+            muteBtn.innerHTML = soundEnabled ? '🔊' : '🔇';
+            if(soundEnabled && audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        };
+        
+        document.querySelectorAll('.diff-option').forEach(btn => {
+            btn.onclick = () => {
+                document.querySelectorAll('.diff-option').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentDifficulty = btn.getAttribute('data-diff');
+                updateModeDisplay();
+            };
+        });
+    }
+    
+    // ==================== INITIALIZATION ====================
+    function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        if(!gameActive && canvas.width > 0) {
+            goatX = Math.min(Math.max(goatX, 15), canvas.width - GOAT_WIDTH - 15);
+        }
+    }
+    
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+    bindEvents();
+    updateUI();
+    updatePowerupUI();
+    updateModeDisplay();
+    updateAllBestDisplays();
+    
+    animationFrameId = requestAnimationFrame(gameLoop);
+    document.getElementById('mainMenu').style.display = 'flex';
+    gameActive = false;
+})();
+</script>
+</body>
+</html>
